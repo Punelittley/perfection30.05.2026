@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход</title>
+    <link rel="stylesheet" href="/styles/common.css">
+    <link rel="stylesheet" href="/styles/auth.css">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <script src="https://unpkg.com/imask"></script>
+</head>
+
+<body>
+
+    <header class="main-header">
+        <nav class="nav-container">
+            <ul class="nav-menu">
+                <li><a href="/">Главная</a></li>
+                <li><a href="/services">Услуги</a></li>
+                <li><a href="/about">О нас</a></li>
+            </ul>
+
+            <div class="brand-logo" onclick="location.href='/'">
+                <h1>perfection</h1>
+                <span>esthetique clinic</span>
+            </div>
+
+            <ul class="nav-menu">
+                <li><a href="/gallery">Галерея</a></li>
+                <li><a href="/contacts">Контакты</a></li>
+                <li><a href="/cart">Корзина</a></li>
+                <li id="auth-btn-container" class="auth-btn-loading">
+                    <a href="/auth" class="btn-main">Войти</a>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="auth-wrapper">
+        <div class="auth-card">
+            <div id="login-form">
+                <h2>Вход</h2>
+                <div id="login-error" class="error-msg"></div>
+                <input type="email" id="login-email" placeholder="Email">
+                <input type="password" id="login-password" placeholder="Пароль">
+                <button class="btn-main" onclick="handleLogin()">Войти</button>
+                <p onclick="toggleForm()">Нет аккаунта? Регистрация</p>
+            </div>
+
+            <div id="register-form" style="display:none;">
+                <h2>Регистрация</h2>
+                <div id="register-error" class="error-msg"></div>
+                <input type="text" id="reg-name" placeholder="Имя">
+                <input type="tel" id="reg-phone" placeholder="Телефон">
+                <input type="email" id="reg-email" placeholder="Email">
+                <input type="password" id="reg-password" placeholder="Пароль">
+                <input type="password" id="reg-password-confirm" placeholder="Повторите пароль">
+                <button class="btn-main" onclick="handleRegister()">Создать аккаунт</button>
+                <p onclick="toggleForm()">Уже есть аккаунт? Войти</p>
+            </div>
+        </div>
+    </main>
+
+    <footer class="contact-strip">
+        <div class="contact-grid">
+            <div class="contact-box">
+                <h5>Консультации</h5>
+                <p>+7 (3532) 45-52-00</p>
+            </div>
+            <div class="contact-box">
+                <h5>Локация</h5>
+                <p>Оренбург, пр. Братьев Коростелёвых, 159</p>
+            </div>
+            <div class="contact-box">
+                <h5>Режим работы</h5>
+                <p>Пн — Вс: 09:00 - 19:00</p>
+            </div>
+        </div>
+    </footer>
+    <script src="/scripts/api-client.js"></script>
+    <script src="/scripts/auth-status.js"></script>
+    <script src="/scripts/burger-menu.js"></script>
+    <script src="/scripts/toast.js"></script>
+    <script>
+        const EMAILJS_PUBLIC_KEY = 'nNvUvYktkE6fQu2XK';
+        const EMAILJS_SERVICE_ID = 'bdjbdhdjdbd@gmail.com';
+        const EMAILJS_REGISTER_TEMPLATE_ID = 'template_kamkkkq';
+
+        function getRuAuthError(message) {
+            if (!message) return 'Ошибка сети. Попробуйте Wi‑Fi или другого оператора.';
+            if (message === 'Invalid login credentials') return 'Неверный email или пароль';
+            if (message === 'Load failed' || message === 'Failed to fetch') {
+                return 'Нет связи с сервером. Мобильный интернет иногда блокирует вход — попробуйте Wi‑Fi.';
+            }
+            return message;
+        }
+
+        function applyAuthSession(session) {
+            if (session && window.PerfectionApi) {
+                window.PerfectionApi.saveSession(session);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.emailjs && EMAILJS_PUBLIC_KEY && !EMAILJS_PUBLIC_KEY.includes('YOUR_EMAILJS_')) {
+                emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+            }
+
+            const phoneInput = document.getElementById('reg-phone');
+            if (phoneInput) {
+                IMask(phoneInput, {
+                    mask: '+{7} (000) 000-00-00'
+                });
+            }
+        });
+
+        function toggleForm() {
+            const login = document.getElementById('login-form');
+            const reg = document.getElementById('register-form');
+            if (login.style.display === 'none') {
+                login.style.display = 'block';
+                reg.style.display = 'none';
+            } else {
+                login.style.display = 'none';
+                reg.style.display = 'block';
+            }
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const errorEl = document.getElementById('login-error');
+
+            errorEl.style.display = 'none';
+
+            if (!email || !password) {
+                errorEl.innerText = "Введите email и пароль";
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                errorEl.innerText = "Пожалуйста, введите корректный Email";
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await res.json().catch(() => ({}));
+
+                if (!res.ok) {
+                    errorEl.innerText = getRuAuthError(data.error);
+                    errorEl.style.display = 'block';
+                    return;
+                }
+
+                await applyAuthSession(data.session);
+                showToast('Добро пожаловать!', 'success');
+                setTimeout(() => { location.href = '/profile'; }, 800);
+            } catch (e) {
+                errorEl.innerText = getRuAuthError(e.message);
+                errorEl.style.display = 'block';
+            }
+        }
+
+        async function handleRegister() {
+            const name = document.getElementById('reg-name').value.trim();
+            const phone = document.getElementById('reg-phone').value.trim();
+            const email = document.getElementById('reg-email').value.trim();
+            const password = document.getElementById('reg-password').value;
+            const passwordConfirm = document.getElementById('reg-password-confirm').value;
+            const errorEl = document.getElementById('register-error');
+
+            errorEl.style.display = 'none';
+
+            if (!name || !phone || !email || !password || !passwordConfirm) {
+                errorEl.innerText = "Пожалуйста, заполните все поля";
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            const nameRegex = /^[A-Za-zА-Яа-яЁё\s\-]{2,50}$/;
+            if (!nameRegex.test(name)) {
+                errorEl.innerText = "Имя может содержать только буквы и дефис (от 2 до 50 символов)";
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            const phoneDigits = phone.replace(/\D/g, '');
+            if (phoneDigits.length !== 11) {
+                errorEl.innerText = "Введите номер телефона полностью";
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                errorEl.innerText = "Пожалуйста, введите корректный Email";
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            if (password !== passwordConfirm) {
+                errorEl.innerText = "Пароли не совпадают";
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            const passwordRegex = /^(?=.*[a-zа-яё])(?=.*[A-ZА-ЯЁ])(?=.*\d).{8,}$/;
+            if (!passwordRegex.test(password)) {
+                errorEl.innerText = "Пароль должен быть от 8 символов, содержать заглавную букву и цифру";
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/auth/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password, name, phone })
+                });
+                const data = await res.json().catch(() => ({}));
+
+                if (!res.ok) {
+                    errorEl.innerText = getRuAuthError(data.error);
+                    errorEl.style.display = 'block';
+                    return;
+                }
+
+                await applyAuthSession(data.session);
+
+                if (window.emailjs && !EMAILJS_PUBLIC_KEY.includes('YOUR_EMAILJS_') && !EMAILJS_SERVICE_ID.includes('YOUR_EMAILJS_') && !EMAILJS_REGISTER_TEMPLATE_ID.includes('YOUR_EMAILJS_')) {
+                    try {
+                        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_REGISTER_TEMPLATE_ID, {
+                            user_name: name,
+                            to_email: email,
+                            user_email: email,
+                            clinic_name: 'Perfection',
+                            subject: 'Спасибо за регистрацию на нашем сайте'
+                        });
+                    } catch (e) {
+                    }
+                }
+                showToast('Регистрация успешна! Теперь вы можете войти.', 'success', 4000);
+                toggleForm();
+            } catch (e) {
+                errorEl.innerText = getRuAuthError(e.message);
+                errorEl.style.display = 'block';
+            }
+        }
+    </script>
+</body>
+
+</html>
